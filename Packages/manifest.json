@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.playeveryware.eos": "file:../Assets/Week09/Packages/EOSPlugin-6.3.1.tgz",
     "com.unity.services.multiplayer": "1.1.8",
     "com.unity.inputsystem": "1.17.0",
     "com.unity.render-pipelines.universal": "17.3.0",
