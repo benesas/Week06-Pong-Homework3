@@ -14,6 +14,7 @@ public static class Week06CloudProject
 
     public static void ApplyIfUnlinked()
     {
+        if (System.IO.Directory.Exists("Assets/Week09")) return;
         var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
         string current = settings.FindProperty("cloudProjectId").stringValue;
         if (string.IsNullOrEmpty(current)) Apply();

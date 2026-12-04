@@ -1,0 +1,126 @@
+# Homework 5 - Your Star, on Epic's Road
+
+Branch: **p2p**. Unity: **6000.3.2f1**.
+
+This continues the working Week06 Pong. The host stays authoritative and the topology stays a star. FishyEOS changes the transport. `PaddleController`, `NetworkBall`, `BallSpawner` and `GameState` are unchanged from the starting commit. Old Unity Relay work and captures under Week06 are historical and do not prove an EOS test.
+
+## Status and points
+
+| Assignment requirement | Status |
+| --- | --- |
+| Work on p2p; ignore EOS configuration before installation | Done |
+| Epic product, Peer2Peer client policy and client | Created: Pong-benesas, Pong-Peer2Peer, PongP2P; local configuration/authentication tracked in verification report |
+| EOS Plugin and FishyEOS packages | EOS 6.3.1 bundled UPM archive and compatible FishyEOS 0.0.6 source; see provenance and compatibility notes |
+| FishyEOS active, Socket Name FishyEOS, Auto Authenticate on | Configured by Week09 > Prepare P2P project |
+| Host P2P, 32-character ID, Copy, Stop Host | Verified in two real EOS host sessions; remote Join still needs a second PC |
+| Connection monitoring and Force relay | Implemented; live route and RTT measurements pending |
+| Real second-PC partner match, two screenshots, HOST LEFT | Pending; a second PC is not available |
+| Written answers and AI disclosure | Included below |
+
+This is a prepared implementation, not a claim that all practical grading requirements have passed. No EOS Product User ID, DirectConnection/RelayedConnection result, partner match or RTT measurement has been fabricated. The sheet assigns no Step 5 points for a same-PC test. The date of the 12:00 deadline was not supplied, so timely submission is unverified.
+
+## Open and run
+
+1. Clone the repository and select branch `p2p`. Add the repository root in Unity Hub and use Unity 6000.3.2f1.
+2. Let Package Manager install the bundled EOS UPM archive and the Unity dependencies. The compatible FishyEOS source is already included under Assets. The archive was produced from the assignment Git source with Git LFS; its consumer does not need to download that large repository again.
+3. If importing the unitypackage into the previous project, select **Week09 > Install EOS packages**, wait for compilation, then **Week09 > Prepare P2P project**.
+4. Follow [Epic account and configuration setup](EPIC_SETUP.md). Enter credentials only in **EOS Plugin > EOS Configuration**. Product Version is **1.0**. With EOS Plugin 6.3.1 the product, client and deployment are grouped separately; select the configured client and deployment for the Windows platform.
+5. Select **Week09 > Validate local EOS configuration**. This checks the local fields without printing their values; only a real connection verifies the credentials.
+6. Open `Assets/Scenes/Pong.unity`, enter Play Mode and press **Host P2P**. The old **Start Host** button invokes the same EOS host path.
+7. After the server reaches Started, the HUD reads **MY ID** from `LocalProductUserId`. Press **Copy** and paste into a text file to verify it matches all 32 characters. Send it to your partner.
+8. Your partner uses the same branch and the privately shared local EOS folder on a second PC, pastes the host ID and presses **Join P2P**.
+9. W/S or Up/Down moves and Space serves. Play to 3 points. Capture both actual windows with score and RTT.
+10. During another rally, press **Stop Host**. Verify **HOST LEFT** appears on the guest and both players return to the connection buttons.
+
+No EOSManager is saved in the scene; FishyEOS creates its runtime manager. The old IP/join-code flow belongs to `main`. Do not run the Week06 local-bot menu on this branch.
+
+## Step 1 - Epic product
+
+Create a free EOS product named `Pong-benesas`. In Product Settings > Clients, create a client policy with type **Peer2Peer**, then create a client using that policy. Keep the five required values in the local configuration. The product, Peer2Peer policy and client were created in the Developer Portal. EOS Standard Services agreements were accepted after explicit account-owner approval. Local configuration and live authentication are separate checks.
+
+The ignored folder is `Assets/StreamingAssets/EOS/`. Its `.meta` and an alternate EOS Resources directory are also ignored. Verify exclusion using:
+
+```text
+git check-ignore Assets/StreamingAssets/EOS/eos_product_config.json
+git ls-files Assets/StreamingAssets/EOS
+git status --short
+```
+
+The second command must print no tracked EOS files. Do not add the ignored folder with `git add -f`.
+
+## Step 2 - Packages and local keys
+
+- EOS Plugin: `https://github.com/EOS-Contrib/eos_plugin_for_unity_upm.git#a8d08da90ca03ec5284b46e5190a1c6ee24a184a` (6.3.1).
+- FishyEOS upstream: `https://github.com/ETdoFresh/FishyEOS.git?path=/FishNet/Plugins/FishyEOS#1be0b553fb083129a6bcebc7a9ffed8256c186a5` (0.0.6). Compatible source is included under `Assets/FishNet/Plugins/FishyEOS`; see [the one-line SDK compatibility fix](FISHYEOS_COMPATIBILITY.md).
+
+The exact EOS source is supplied as `Assets/Week09/Packages/EOSPlugin-6.3.1.tgz`, referenced by the manifest and installed by `Week09Dependencies` after asset-package import. See [archive provenance](EOS_PACKAGE_PROVENANCE.md). FishyEOS is included as compatible source, so do not additionally install its unpatched Git package. This avoids upstream changes and the removed Password enum compiler error. A public asset package deliberately excludes the local EOS configuration and cannot authenticate until it is configured locally.
+
+## Step 3 - Change the road
+
+**1. Which scripts changed in this step?** The editor setup selects FishyEOS on the existing NetworkManager and configures its transport fields; the paddle, ball and score scripts do not change.
+
+**2. Why is Start Host slower?** EOS initializes its platform, obtains or creates the device identity and authenticates it through Connect before FishyEOS can start the host and its local player.
+
+`ServerBootstrap` is disabled in this scene because its old dedicated UDP auto-start does not belong to this peer-hosted branch. Host startup is driven by the HUD. The host's local client starts after the server reaches Started, ensuring its ID and the peer observer are ready.
+
+## Step 4 - ID and Copy
+
+`HostP2P` and `JoinP2P` use the active FishyEOS transport. `_myId` is assigned only in `OnServerState` after Started. `CopyMyId` writes exactly that value to `GUIUtility.systemCopyBuffer`. Stop clears `_myId`. Guest input is trimmed and must contain 32 hexadecimal characters; IP addresses and six-letter join codes are rejected.
+
+Real ID display, exact clipboard Copy and ID cleanup after Stop were verified in two actual EOS host sessions. See VERIFICATION.md and the actual host captures. Remote Join still requires a second PC.
+
+## Step 5 - Partner test and star answers
+
+**1. What did the guest type instead of an IP?** The intended guest input is the host's 32-character EOS Product User ID; the real partner test is pending.
+
+**2. Why does the guest game ending when the host stops prove a star?** Every guest depends on its connection to the central authoritative host, so the session ends when that host leaves rather than continuing through guest-to-guest links.
+
+**3. A third player joins as a spectator: how many links?** With three total participants (host, guest and the new spectator), the star has **2** connections and a full mesh has **3**; generally a star has `n - 1` and a mesh has `n(n - 1)/2` connections. If “third player” instead means a third guest in addition to the host, four participants give 3 star links and 6 mesh links.
+
+### Actual connection record
+
+| Field | Actual result |
+| --- | --- |
+| Partner name | Pending |
+| Host and guest computers | Pending - a second PC is unavailable |
+| Matching private EOS configuration | Pending |
+| Host LEFT / guest RIGHT and guest RTT above zero | Not tested |
+| Shared ball and score; final score at 3 points | Not tested |
+| Stop Host during rally; guest HOST LEFT | Not tested |
+| First connection attempt / fix applied | Not tested |
+| Host screenshot from that game | Pending |
+| Guest screenshot from that same game | Pending |
+
+Replace this table with real observations. Add real image links only after capturing the two PCs in the same session. Historical Week06 captures are not substitutes.
+
+## Step 6 - Direct or relayed
+
+`WatchConnections` registers `AddNotifyPeerConnectionEstablished` for the logged-in local Product User ID and the FishyEOS socket. `OnPeer` logs the peer ID and `NetworkType`, producing `[P2P] <id>: DirectConnection` or `RelayedConnection`. Notification IDs are removed on stop and destruction. The host subscribes after Started before a remote guest joins; the guest also subscribes after its connection starts.
+
+At the start of **both** HostP2P and JoinP2P, before starting a FishNet connection, `ConfigureRelay` applies `SetRelayControl` with **AllowRelays** or **ForceRelays**. The toggle is available only while stopped. Stop both PCs before changing it and use the same setting on both.
+
+| Setting | Actual host Console line | Actual guest RTT |
+| --- | --- | --- |
+| AllowRelays | Pending second-PC EOS test | Not measured |
+| ForceRelays | Pending second-PC EOS test | Not measured |
+
+**1. Which road was faster, and why?** No measured comparison is available yet; a direct route usually avoids the relay detour, but record the actual results, because both attempts can legitimately be relayed and network conditions can change.
+
+**2. What does direct reveal that a relay hides?** A direct peer can learn the other peer's public network IP address; forcing relay prevents exposing that address directly to the other player.
+
+**3. Which setting for strangers?** Use ForceRelays for greater peer IP privacy and more predictable NAT traversal, accepting the possible extra latency and relay cost in the route; it does not remove the authoritative host's ability to cheat.
+
+## Verification
+
+See [the verification report](VERIFICATION.md) for checks actually performed and the remaining external requirements. Expected outcomes above are instructions, not recorded results.
+
+## AI help
+
+AI help: Codex inspected HW5 and upstream source code, wrote the ConnectionHud EOS integration, package/setup/validation helpers and English documentation, and ran the recorded local checks. No real partner test was performed by the tool. Lecture Notes 5.1, 5.2 and 6 were not supplied, so the implementation is based on the assignment requirements and the pinned package APIs rather than verified copies of the lecture snippets. The student must study, type/review as required by the instructor, and be able to explain the submitted code.
+
+## References
+
+- [FishyEOS source](https://github.com/ETdoFresh/FishyEOS)
+- [EOS Plugin for Unity UPM source](https://github.com/EOS-Contrib/eos_plugin_for_unity_upm)
+- [Epic client and client policy setup](https://dev.epicgames.com/docs/epic-online-services/eos-fundamentals/client-and-client-policy/client-policy-guide)
+- [Epic P2P guide](https://dev.epicgames.com/docs/epic-online-services/multiplayer/nat-p2p-interface/p2p-guide/p2p-intro)

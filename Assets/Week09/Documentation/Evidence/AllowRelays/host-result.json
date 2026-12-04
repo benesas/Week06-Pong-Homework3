@@ -1,0 +1,14 @@
+{
+    "test": "Single-PC host smoke test; not a partner session",
+    "recordedUtc": "2026-12-04T10:02:30.5403168Z",
+    "authenticatedHost": true,
+    "leftPaddle": true,
+    "clipboardExact": true,
+    "stoppedIdCleared": true,
+    "stoppedCopyBlocked": true,
+    "secondPcTestPerformed": false,
+    "forceRelayPolicyRequested": false,
+    "measuredHostRttMs": 0,
+    "productUserId": "00024d2f15484dd7aef6523d8a4bbbcd",
+    "status": "Host ready. Copy MY ID and send it to your partner on a second PC."
+}

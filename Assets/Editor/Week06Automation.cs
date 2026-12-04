@@ -12,6 +12,11 @@ public static class Week06Automation
     [MenuItem("Week06/Build and play automatically (two players)")]
     public static async void PlayAutomatically()
     {
+        if (Directory.Exists("Assets/Week09"))
+        {
+            UnityEngine.Debug.LogWarning("[Week09] The old same-PC bot test is unavailable on the EOS branch. Use a second PC for the partner test.");
+            return;
+        }
         if (_running) return;
         _running = true;
         Process host = null, guest = null;

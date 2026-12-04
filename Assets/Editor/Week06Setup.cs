@@ -16,6 +16,7 @@ public static class Week06Setup
     [MenuItem("Week06/Prepare and validate project")]
     public static void Prepare()
     {
+        if (Directory.Exists("Assets/Week09")) { Week09Setup.Prepare(); return; }
 #if !WEEK06_RELAY_READY
         Debug.LogWarning("[Week06] First select Week06 > Install required Relay packages and wait for compilation.");
         return;
@@ -66,6 +67,7 @@ public static class Week06Setup
 
     public static void PrepareAndBuild()
     {
+        if (Directory.Exists("Assets/Week09")) { Week09Setup.Build(); return; }
 #if !WEEK06_RELAY_READY
         throw new InvalidOperationException("First select Week06 > Install required Relay packages and wait for compilation.");
 #else
@@ -88,6 +90,7 @@ public static class Week06Setup
     [MenuItem("Week06/Export complete unitypackage")]
     public static void Export()
     {
+        if (Directory.Exists("Assets/Week09")) { Week09Setup.Export(); return; }
         AssetDatabase.Refresh();
         string path = Path.GetFullPath("Week06_Pong_Completed.unitypackage");
         string[] args = Environment.GetCommandLineArgs();

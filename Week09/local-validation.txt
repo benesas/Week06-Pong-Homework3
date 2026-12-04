@@ -1,0 +1,14 @@
+Local validation only - no live Epic authentication or second-PC session was performed.
+PASS: FishyEOS scene selection
+PASS: No manually added EOSManager
+PASS: 32-character ID accepted
+PASS: Invalid ID rejected (length 0)
+PASS: Invalid ID rejected (length 9)
+PASS: Invalid ID rejected (length 6)
+PASS: Invalid ID rejected (length 32)
+PASS: Invalid ID rejected (length 31)
+PASS: Invalid ID rejected (length 33)
+PASS: Join rejects IP before attempting authentication
+PASS: Clipboard helper exact copy with synthetic test ID
+PASS: Copy blocked after server stops
+PASS: Disconnect message handler with synthetic state event

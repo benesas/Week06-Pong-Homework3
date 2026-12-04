@@ -25,7 +25,7 @@ public static class Week06Dependencies
 
     private static void CheckInstalled()
     {
-        if (System.IO.File.Exists("Week09/README.md")) return;
+        if (System.IO.File.Exists("Week09/README.md") || System.IO.Directory.Exists("Assets/Week09")) return;
         if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
         var installed = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages();
         bool ready = Required.Keys.All(name => installed.Any(p => p.name == name));
