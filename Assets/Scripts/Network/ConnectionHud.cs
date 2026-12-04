@@ -1,285 +1,257 @@
+#if WEEK09_EOS_READY
 using System;
-using System.Reflection;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using Epic.OnlineServices;
+using Epic.OnlineServices.P2P;
 using FishNet;
-using FishNet.Editing.NetworkProfiler;
 using FishNet.Managing;
-using FishNet.Managing.Statistic;
+using FishNet.Plugins.FishyEOS.Util;
 using FishNet.Transporting;
+using FishNet.Transporting.FishyEOSPlugin;
 using UnityEngine;
 
 public class ConnectionHud : MonoBehaviour
 {
-    [SerializeField] private string address = "127.0.0.1";
-    [SerializeField] private ushort port    = 7770;
-    [SerializeField] private bool showDebugDetails = false;
-
-    private string _joinCode = "";
-    private string _relayCode = "";
-    private bool _relayBusy;
-    private bool _relaySession;
-    private string _relayStatus = "";
-
-    private async void HostViaRelay()
-    {
-        if (_relayBusy) return;
-        _relayBusy = true;
-        _relaySession = true;
-        _relayStatus = "Preparing Relay host...";
-        try { _relayCode = await RelayLink.Host(_nm); _relayStatus = "Share the code with your partner."; }
-        catch (Exception ex) { _relayCode = ""; _relayStatus = "Host failed: " + ex.Message; Debug.LogError("[Relay] " + _relayStatus); }
-        finally { _relayBusy = false; }
-    }
-
-    private async void JoinViaRelay()
-    {
-        if (_relayBusy) return;
-        _relayBusy = true;
-        _relaySession = true;
-        _relayStatus = "Preparing Relay connection...";
-        try { await RelayLink.Join(_nm, _joinCode); _relayStatus = "Connection request sent."; }
-        catch (Exception ex) { _relayStatus = "Join failed: " + ex.Message; Debug.LogError("[Relay] " + _relayStatus); }
-        finally { _relayBusy = false; }
-    }
-
+    [SerializeField] private bool showDebugDetails;
     private NetworkManager _nm;
+    private FishyEOS _transport;
     private LocalConnectionState _serverState = LocalConnectionState.Stopped;
     private LocalConnectionState _clientState = LocalConnectionState.Stopped;
-
-    private NetworkTrafficStatistics _traffic;
-    private ulong _inBytes, _outBytes;
-    private ulong _srvInBytes, _srvOutBytes;
-    private ulong _winIn, _winOut, _winSrvIn, _winSrvOut;
-    private float _winStart;
-
+    private string _myId = "";
+    private string _hostId = "";
+    private bool _forceRelay, _hosting, _stopping, _wasConnected;
+    private string _status = "Enter the host's 32-character Product User ID to join.";
+    private float _connectStarted;
+    private P2PInterface _p2p;
+    private ulong _peerNotification;
+    private readonly Dictionary<string, NetworkConnectionType> _peers = new Dictionary<string, NetworkConnectionType>();
     private static string _flash = "";
-    private static float  _flashUntil;
+    private static float _flashUntil;
 
-    public static void Flash(string text) { _flash = text; _flashUntil = Time.time + 2f; }
+    public string MyId => _myId;
+    public string Status => _status;
+    public bool ForceRelay { get => _forceRelay; set { if (IsIdle) _forceRelay = value; } }
+    public bool IsIdle => _serverState == LocalConnectionState.Stopped && _clientState == LocalConnectionState.Stopped;
+    public static bool IsValidProductUserId(string value) => !string.IsNullOrWhiteSpace(value) && Regex.IsMatch(value.Trim(), "\\A[0-9a-fA-F]{32}\\z");
+    public static void Flash(string text) { _flash = text; _flashUntil = Time.unscaledTime + 2f; }
 
     private void Start()
     {
         _nm = InstanceFinder.NetworkManager;
-        if (_nm == null)
+        if (_nm == null || !(_nm.TransportManager.Transport is FishyEOS))
         {
-            Debug.LogError("[HUD] No NetworkManager in the scene. Add one first (Step 2).");
+            _status = "Select Week09 > Prepare P2P project before playing.";
+            Debug.LogError("[P2P] FishyEOS must be the active transport.");
             enabled = false;
             return;
         }
+        _transport = (FishyEOS)_nm.TransportManager.Transport;
         _nm.ServerManager.OnServerConnectionState += OnServerState;
         _nm.ClientManager.OnClientConnectionState += OnClientState;
+        string[] args = Environment.GetCommandLineArgs();
+        _forceRelay = Array.IndexOf(args, "-force-relay") >= 0;
+        if (Array.IndexOf(args, "-p2p-host") >= 0 || Array.IndexOf(args, "-host") >= 0) HostP2P();
+        int join = Array.IndexOf(args, "-p2p-join");
+        if (join >= 0 && join + 1 < args.Length) { _hostId = args[join + 1]; JoinP2P(); }
+    }
 
-        if (_nm.StatisticsManager != null && _nm.StatisticsManager.TryGetNetworkTrafficStatistics(out _traffic))
+    private void Update()
+    {
+        if (!IsIdle && _connectStarted > 0 && !_wasConnected && Time.unscaledTime - _connectStarted > 45f)
         {
-            _traffic.OnNetworkTraffic += OnTraffic;
-            _winStart = Time.time;
+            StopHost();
+            _status = "Connection timed out. Check the Epic credentials, Peer2Peer policy, host ID and second PC.";
         }
+    }
 
-        if (!Application.isBatchMode)
+    public void HostP2P()
+    {
+        if (_nm == null || !IsIdle) return;
+        _hosting = true; _wasConnected = false; _stopping = false; _myId = ""; _peers.Clear();
+        if (!ConfigureRelay()) { _hosting = false; return; }
+        _status = "Authenticating with EOS and starting the host...";
+        _connectStarted = Time.unscaledTime;
+        if (!_nm.ServerManager.StartConnection()) { _status = "Host could not start. Check the Console."; _hosting = false; }
+    }
+
+    public void JoinP2P()
+    {
+        if (_nm == null || !IsIdle) return;
+        _hostId = _hostId.Trim();
+        if (!IsValidProductUserId(_hostId)) { _status = "The host ID must contain exactly 32 hexadecimal characters."; return; }
+        _hosting = false; _wasConnected = false; _stopping = false; _peers.Clear();
+        if (!ConfigureRelay()) return;
+        ProductUserId local = EOS.LocalProductUserId;
+        if (local != null && string.Equals(local.ToString(), _hostId, StringComparison.OrdinalIgnoreCase))
+        { _status = "You cannot join yourself. Ask a partner on a second PC to host."; return; }
+        _transport.RemoteProductUserId = _hostId;
+        _status = "Authenticating with EOS and connecting to the host...";
+        _connectStarted = Time.unscaledTime;
+        if (!_nm.ClientManager.StartConnection()) _status = "Join could not start. Check the Console.";
+    }
+
+    private bool ConfigureRelay()
+    {
+        if (!Week09EosConfiguration.IsReady(out string reason)) { _status = reason; Debug.LogWarning("[P2P] " + reason); return false; }
+        try
         {
-            string[] args = Environment.GetCommandLineArgs();
-            for (int i = 0; i < args.Length - 1; i++)
-                if (args[i] == "-connect") { address = args[i + 1]; StartClient(); break; }
-
-            if (Array.IndexOf(args, "-host") >= 0 && _serverState == LocalConnectionState.Stopped && _clientState == LocalConnectionState.Stopped)
-                StartHost();
-
-            if (Array.IndexOf(args, "-relay-host") >= 0) HostViaRelay();
-            int relayJoin = Array.IndexOf(args, "-relay-join");
-            if (relayJoin >= 0 && relayJoin + 1 < args.Length)
-            {
-                _joinCode = args[relayJoin + 1];
-                JoinViaRelay();
-            }
+            _p2p = EOS.GetCachedP2PInterface();
+            if (_p2p == null) { _status = "EOS platform initialization failed. Check the local configuration."; return false; }
+            var options = new SetRelayControlOptions { RelayControl = _forceRelay ? RelayControl.ForceRelays : RelayControl.AllowRelays };
+            Result result = _p2p.SetRelayControl(ref options);
+            if (result != Result.Success) { _status = "Could not apply relay policy: " + result; return false; }
+            Debug.Log("[P2P] Relay policy before connection: " + options.RelayControl);
+            return true;
         }
+        catch (Exception)
+        {
+            _status = "EOS initialization failed. Check the locally configured product, client and deployment.";
+            Debug.LogWarning("[P2P] " + _status);
+            return false;
+        }
+    }
+
+    private void OnServerState(ServerConnectionStateArgs args)
+    {
+        _serverState = args.ConnectionState;
+        if (_serverState == LocalConnectionState.Started)
+        {
+            _myId = _transport.LocalProductUserId;
+            if (!IsValidProductUserId(_myId)) { _status = "EOS returned an invalid local Product User ID."; StopHost(); return; }
+            WatchConnections();
+            Debug.Log("[P2P] MY ID: " + _myId);
+            _status = "Host ready. Copy MY ID and send it to your partner on a second PC.";
+            if (_hosting && _clientState == LocalConnectionState.Stopped) _nm.ClientManager.StartConnection();
+        }
+        else if (_serverState == LocalConnectionState.Stopped)
+        {
+            _myId = "";
+            if (_hosting && !_stopping) _status = "Host stopped. Check Epic authentication and the Peer2Peer client policy.";
+            StopWatchingConnections();
+        }
+    }
+
+    private void OnClientState(ClientConnectionStateArgs args)
+    {
+        _clientState = args.ConnectionState;
+        if (_clientState == LocalConnectionState.Started)
+        {
+            _wasConnected = true; _connectStarted = 0;
+            if (!_hosting) { WatchConnections(); _status = "Connected to the host. Play to 3 points."; }
+        }
+        else if (_clientState == LocalConnectionState.Stopped)
+        {
+            if (!_hosting && _wasConnected && !_stopping) { _status = "HOST LEFT"; Debug.Log("[P2P] HOST LEFT"); }
+            else if (!_hosting && !_wasConnected && !_stopping) _status = "Connection failed. Check the host ID, matching credentials and second PC.";
+            if (!_hosting) { StopWatchingConnections(); _wasConnected = false; }
+        }
+    }
+
+    private void WatchConnections()
+    {
+        if (_peerNotification != 0) return;
+        _p2p = EOS.GetCachedP2PInterface();
+        ProductUserId local = EOS.LocalProductUserId;
+        if (_p2p == null || local == null) return;
+        var options = new AddNotifyPeerConnectionEstablishedOptions { LocalUserId = local, SocketId = new SocketId { SocketName = _transport.SocketName } };
+        _peerNotification = _p2p.AddNotifyPeerConnectionEstablished(ref options, null, OnPeer);
+        if (_peerNotification == 0) Debug.LogWarning("[P2P] Connection monitoring could not be registered.");
+    }
+
+    private void OnPeer(ref OnPeerConnectionEstablishedInfo info)
+    {
+        string peer = info.RemoteUserId.ToString();
+        _peers[peer] = info.NetworkType;
+        Debug.Log("[P2P] " + peer + ": " + info.NetworkType);
+    }
+
+    private void StopWatchingConnections()
+    {
+        if (_p2p != null && _peerNotification != 0) _p2p.RemoveNotifyPeerConnectionEstablished(_peerNotification);
+        _peerNotification = 0; _peers.Clear();
+    }
+
+    public void StopHost()
+    {
+        if (_nm == null) return;
+        _stopping = true; _myId = ""; _connectStarted = 0;
+        StopWatchingConnections();
+        _nm.ClientManager.StopConnection();
+        _nm.ServerManager.StopConnection(true);
+        _wasConnected = false; _hosting = false;
+        _status = "Stopped. You can host or join again.";
+    }
+
+    public bool CopyMyId()
+    {
+        if (_serverState != LocalConnectionState.Started || !IsValidProductUserId(_myId)) return false;
+        GUIUtility.systemCopyBuffer = _myId;
+        Flash("ID COPIED");
+        return true;
     }
 
     private void OnDestroy()
     {
+        StopWatchingConnections();
         if (_nm == null) return;
         _nm.ServerManager.OnServerConnectionState -= OnServerState;
         _nm.ClientManager.OnClientConnectionState -= OnClientState;
-        if (_traffic != null) _traffic.OnNetworkTraffic -= OnTraffic;
-    }
-
-    private void OnServerState(ServerConnectionStateArgs args) => _serverState = args.ConnectionState;
-    private void OnClientState(ClientConnectionStateArgs args) => _clientState = args.ConnectionState;
-
-    private void StartHost()
-    {
-        Debug.Log("[HUD] Start Host: server first, then the client to 127.0.0.1.");
-        _nm.ServerManager.StartConnection();
-        _nm.ClientManager.StartConnection("127.0.0.1", port);
-    }
-
-    private void StopHost()
-    {
-        _relayCode = "";
-        Debug.Log("[HUD] Stop Host: client first, then the server.");
-        _nm.ClientManager.StopConnection();
-        _nm.ServerManager.StopConnection(true);
-    }
-
-    private void StartClient()
-    {
-        string host = address.Trim();
-        ushort p = port;
-        int colon = host.LastIndexOf(':');
-        if (colon > 0 && ushort.TryParse(host.Substring(colon + 1), out ushort parsed)) { p = parsed; host = host.Substring(0, colon); }
-        if (host.Length == 0) host = "127.0.0.1";
-        Debug.Log($"[Client] Connecting to {host} on UDP {p}.");
-        _nm.ClientManager.StartConnection(host, p);
-    }
-
-    private void OnTraffic(uint tick, BidirectionalNetworkTraffic serverTraffic, BidirectionalNetworkTraffic clientTraffic)
-    {
-        _winSrvIn  += BytesOf(serverTraffic, inbound: true);
-        _winSrvOut += BytesOf(serverTraffic, inbound: false);
-        _winIn     += BytesOf(clientTraffic, inbound: true);
-        _winOut    += BytesOf(clientTraffic, inbound: false);
-
-        if (Time.time - _winStart >= 1f)
-        {
-            _srvInBytes = _winSrvIn;  _srvOutBytes = _winSrvOut;  _inBytes = _winIn;  _outBytes = _winOut;
-            _winSrvIn = _winSrvOut = _winIn = _winOut = 0;
-            _winStart = Time.time;
-        }
-    }
-
-    private static FieldInfo _inField, _outField, _bytesField;
-    private static ulong BytesOf(BidirectionalNetworkTraffic traffic, bool inbound)
-    {
-        if (traffic == null) return 0;
-        if (_inField == null)
-        {
-            _inField  = typeof(BidirectionalNetworkTraffic).GetField("InboundTraffic",  BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
-            _outField = typeof(BidirectionalNetworkTraffic).GetField("OutboundTraffic", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
-        }
-        object side = (inbound ? _inField : _outField)?.GetValue(traffic);
-        if (side == null) return 0;
-        if (_bytesField == null) _bytesField = side.GetType().GetField("Bytes", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
-        return _bytesField == null ? 0 : (ulong)_bytesField.GetValue(side);
     }
 
     private void OnGUI()
     {
-        if (_nm == null) return;
-
-        GUILayout.BeginArea(new Rect(10, 10, 300, Screen.height - 20));
+        GUILayout.BeginArea(new Rect(12, 12, 300, Screen.height - 24));
         GUILayout.BeginVertical(GUI.skin.box);
-        GUILayout.Label("<b>PONG — Week 6: Host & Relay</b>", Rich());
-
-        if (_serverState == LocalConnectionState.Stopped && _clientState == LocalConnectionState.Stopped && !_relayBusy)
+        GUILayout.Label("<b><size=22>PONG - Epic P2P</size></b>", Rich());
+        GUILayout.Label("Host-authoritative star | FishyEOS");
+        if (_nm != null && _transport != null)
         {
-            if (GUILayout.Button("Host via Relay")) HostViaRelay();
-            _joinCode = GUILayout.TextField(_joinCode, 6).ToUpperInvariant();
-            if (GUILayout.Button("Join via Relay")) JoinViaRelay();
-        }
-        if (_relayBusy) GUILayout.Label("Relay: please wait...");
-        if (!string.IsNullOrEmpty(_relayStatus)) GUILayout.Label(_relayStatus);
-        if (!string.IsNullOrEmpty(_relayCode) && _serverState == LocalConnectionState.Started)
-            GUILayout.Label($"<b><size=26>JOIN CODE: {_relayCode}</size></b>", Rich());
-        if (_relaySession && !_relayBusy)
-            GUILayout.Label("Stop and restart Play Mode before returning to a local/IP connection.");
-        bool previousEnabled = GUI.enabled;
-        GUI.enabled = previousEnabled && !_relayBusy;
-
-        bool hostRunning = _serverState == LocalConnectionState.Started && _clientState == LocalConnectionState.Started;
-        if (_serverState == LocalConnectionState.Stopped && _clientState == LocalConnectionState.Stopped)
-        {
-            GUI.enabled = previousEnabled && !_relayBusy && !_relaySession;
-            if (GUILayout.Button("Start Host")) StartHost();
-            GUI.enabled = previousEnabled && !_relayBusy;
-        }
-        else if (hostRunning)
-        {
-            if (GUILayout.Button("Stop Host")) StopHost();
-        }
-
-        if (_serverState == LocalConnectionState.Stopped)
-        {
-            GUI.enabled = previousEnabled && !_relayBusy && !_relaySession;
-            if (GUILayout.Button("Start Server")) _nm.ServerManager.StartConnection();
-            GUI.enabled = previousEnabled && !_relayBusy;
-        }
-        else if (GUILayout.Button($"Stop Server  [{_serverState}]"))
-        {
-            _nm.ServerManager.StopConnection(true);
-        }
-
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("Server host:port", GUILayout.Width(100));
-        address = GUILayout.TextField(address);
-        GUILayout.EndHorizontal();
-
-        if (_clientState == LocalConnectionState.Stopped)
-        {
-            GUI.enabled = previousEnabled && !_relayBusy && !_relaySession;
-            if (GUILayout.Button("Start Client")) StartClient();
-            GUI.enabled = previousEnabled && !_relayBusy;
-        }
-        else if (GUILayout.Button($"Stop Client  [{_clientState}]"))
-        {
-            _nm.ClientManager.StopConnection();
-        }
-
-        GUI.enabled = previousEnabled;
-        GUILayout.Label("W/S or Up/Down: move | Space: serve");
-        if (showDebugDetails)
-            GUILayout.Label("C: spam | X: oversized input | T: teleport | G: score 9");
-
-        GUILayout.Space(6);
-        string stats = _traffic == null ? "  (statistics disabled: StatisticsManager ▸ Run In Release + Network Traffic ▸ Enable Mode)" : "";
-        if (showDebugDetails && _serverState == LocalConnectionState.Started)
-        {
-            GUILayout.Label($"Server: {_nm.ServerManager.Clients.Count} client(s) on UDP {_nm.TransportManager.Transport.GetPort()}");
-            GUILayout.Label($"Server traffic: in {_srvInBytes} B/s, out {_srvOutBytes} B/s{stats}");
-        }
-        if (_clientState == LocalConnectionState.Started)
-        {
-            GUILayout.Label($"RTT (ping): {_nm.TimeManager.RoundTripTime} ms");
-            if (showDebugDetails)
+            if (IsIdle)
             {
-                GUILayout.Label($"Client: my id = {_nm.ClientManager.Connection.ClientId}");
-                GUILayout.Label($"Client traffic: in {_inBytes} B/s, out {_outBytes} B/s{stats}");
+                _forceRelay = GUILayout.Toggle(_forceRelay, "Force relay");
+                GUILayout.Label(_forceRelay ? "Relay only: enable on both PCs before connecting." : "Direct when possible; Epic relay when needed.", Rich());
+                if (GUILayout.Button("Host P2P", GUILayout.Height(30))) HostP2P();
+                if (GUILayout.Button("Start Host")) HostP2P();
+                GUILayout.Space(6);
+                GUILayout.Label("Host Product User ID (32 characters)");
+                _hostId = GUILayout.TextField(_hostId, 128);
+                if (GUILayout.Button("Join P2P", GUILayout.Height(30))) JoinP2P();
             }
-        }
-
-        if (showDebugDetails)
-        {
-            GUILayout.Label($"Paddles known here: {PaddleController.All.Count}");
-            GUILayout.Label($"Tick {_nm.TimeManager.Tick}  @ {_nm.TimeManager.TickRate} ticks/s");
-        }
-
-        GUILayout.Space(6);
-        GameState gs = GameState.Instance;
-        if (gs != null)
-        {
-            GUILayout.Label($"<b><size=22>LEFT  {gs.LeftScore.Value}  :  {gs.RightScore.Value}  RIGHT</size></b>", Rich());
-            PaddleController me = PaddleController.Local;
-            string mine = me == null ? "not playing" : PaddleController.SideName(me.Side.Value);
-            bool myServe = me != null && me.Side.Value == gs.ServingSide.Value;
-            GUILayout.Label($"I am: {mine}   Serve: {PaddleController.SideName(gs.ServingSide.Value)}{(myServe ? "  ◀ press Space" : "")}");
-        }
-
-        if (showDebugDetails && gs != null && gs.Feed.Count > 0)
-        {
+            else if (GUILayout.Button(_hosting ? "Stop Host" : "Disconnect / Cancel", GUILayout.Height(30))) StopHost();
             GUILayout.Space(6);
-            GUILayout.Label("<b>Feed</b>", Rich());
-            foreach (string line in gs.Feed) GUILayout.Label(line);
-        }
-
-        if (Time.time < _flashUntil)
-        {
+            GUILayout.Label(_status, Rich());
+            if (_serverState == LocalConnectionState.Started && !string.IsNullOrEmpty(_myId))
+            {
+                GUILayout.Label("<b>MY ID:</b>", Rich());
+                GUILayout.TextField(_myId);
+                if (GUILayout.Button("Copy")) CopyMyId();
+            }
+            if (_clientState == LocalConnectionState.Started) GUILayout.Label("RTT (ping): " + _nm.TimeManager.RoundTripTime + " ms");
+            foreach (var peer in _peers) GUILayout.Label("Route: " + peer.Value);
             GUILayout.Space(6);
-            GUILayout.Label($"<b><color=#ffcc55>{_flash}</color></b>", Rich());
+            GUILayout.Label("W/S or Up/Down: move | Space: serve");
+            GameState gs = GameState.Instance;
+            if (gs != null)
+            {
+                GUILayout.Label($"<b><size=24>LEFT  {gs.LeftScore.Value}  :  {gs.RightScore.Value}  RIGHT</size></b>", Rich());
+                PaddleController me = PaddleController.Local;
+                GUILayout.Label("I am: " + (me == null ? "not playing" : PaddleController.SideName(me.Side.Value)));
+                GUILayout.Label("Serve: " + PaddleController.SideName(gs.ServingSide.Value));
+                if (Math.Max(gs.LeftScore.Value, gs.RightScore.Value) >= 3) GUILayout.Label("MATCH REACHED 3 POINTS");
+                if (showDebugDetails) foreach (string line in gs.Feed) GUILayout.Label(line);
+            }
+            if (showDebugDetails) { GUILayout.Label("C: spam | X: oversized input | T: teleport | G: score 9"); GUILayout.Label("Server: " + _serverState + " | Client: " + _clientState); }
         }
+        else GUILayout.Label(_status);
+        if (Time.unscaledTime < _flashUntil) GUILayout.Label("<b><color=#ffcc55>" + _flash + "</color></b>", Rich());
         GUILayout.EndVertical();
         GUILayout.EndArea();
     }
 
-    private static GUIStyle Rich()
-    {
-        GUIStyle s = new GUIStyle(GUI.skin.label) { richText = true };
-        return s;
-    }
+    private static GUIStyle Rich() => new GUIStyle(GUI.skin.label) { richText = true, wordWrap = true };
 }
+
+#else
+public class ConnectionHud : UnityEngine.MonoBehaviour { public static void Flash(string text) { UnityEngine.Debug.Log(text); } private void OnGUI() { UnityEngine.GUI.Label(new UnityEngine.Rect(20,20,700,60), "Install EOS using Week09 > Install EOS packages, then prepare the P2P project."); } }
+#endif
