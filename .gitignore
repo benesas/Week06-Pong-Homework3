@@ -12,3 +12,8 @@
 *.pidb
 *.pdb
 .DS_Store
+Assets/StreamingAssets/EOS/
+Assets/StreamingAssets/EOS.meta
+Assets/Resources/EOS/
+Assets/Resources/EOS.meta
+*.local.json
