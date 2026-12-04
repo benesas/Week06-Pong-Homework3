@@ -12,7 +12,9 @@
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": true,
-    "defineConstraints": [],
-    "versionDefines": [],
+    "defineConstraints": ["WEEK09_EOS_INSTALLED"],
+    "versionDefines": [
+        { "name": "com.playeveryware.eos", "expression": "6.3.1", "define": "WEEK09_EOS_INSTALLED" }
+    ],
     "noEngineReferences": false
 }
