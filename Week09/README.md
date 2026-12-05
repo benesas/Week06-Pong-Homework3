@@ -13,8 +13,8 @@ This continues the working Week06 Pong. The host stays authoritative and the top
 | EOS Plugin and FishyEOS packages | EOS 6.3.1 bundled UPM archive and compatible FishyEOS 0.0.6 source; see provenance and compatibility notes |
 | FishyEOS active, Socket Name FishyEOS, Auto Authenticate on | Configured by Week09 > Prepare P2P project |
 | Host P2P, 32-character ID, Copy, Stop Host | Verified locally; real remote Join also verified on a second PC on 2026-12-05 |
-| Connection monitoring and Force relay | AllowRelays: actual DirectConnection, guest RTT 7 ms; ForceRelays remote measurement pending |
-| Real second-PC partner match, two screenshots, HOST LEFT | Two-PC match and both 1:5 screenshots recorded; guest HOST LEFT confirmation pending |
+| Connection monitoring and Force relay | Actual DirectConnection / 7 ms and RelayedConnection / 67 ms with the same host and guest; reversed-role repeat also recorded |
+| Real second-PC partner match, two screenshots, HOST LEFT | Two-PC match, both 1:5 screenshots, active rally and actual guest HOST LEFT captured |
 | Written answers and AI disclosure | Included below |
 
 This is a prepared implementation, not a claim that all practical grading requirements have passed. No EOS Product User ID, DirectConnection/RelayedConnection result, partner match or RTT measurement has been fabricated. The sheet assigns no Step 5 points for a same-PC test. The date of the 12:00 deadline was not supplied, so timely submission is unverified.
@@ -73,7 +73,7 @@ Real ID display, exact clipboard Copy and ID cleanup after Stop were verified in
 
 **1. What did the guest type instead of an IP?** The guest pasted the host's 32-character EOS Product User ID, 00024d2f15484dd7aef6523d8a4bbbcd, and joined from the second PC.
 
-**2. Why does the guest game ending when the host stops prove a star?** Every guest depends on its connection to the central authoritative host, so the session ends when that host leaves rather than continuing through guest-to-guest links.
+**2. Why does the guest game ending when the host stops prove a star?** In the actual reversed-role test, stopping the host ended the guest session and displayed HOST LEFT. Every guest depends on its connection to the central authoritative host, so the session cannot continue through guest-to-guest links; this is a star.
 
 **3. A third player joins as a spectator: how many links?** With three total participants (host, guest and the new spectator), the star has **2** connections and a full mesh has **3**; generally a star has `n - 1` and a mesh has `n(n - 1)/2` connections. If “third player” instead means a third guest in addition to the host, four participants give 3 star links and 6 mesh links.
 
@@ -88,7 +88,7 @@ Real ID display, exact clipboard Copy and ID cleanup after Stop were verified in
 | AllowRelays route | DirectConnection, confirmed by the host's actual peer notification |
 | Guest RTT | 7 ms in the guest capture |
 | Host HUD RTT | 33 ms in the live host capture; this differs from the assignment's expected local host RTT 0 and is not substituted for guest RTT |
-| Stop Host | Host returned to connection buttons; the guest's HOST LEFT display has not yet been supplied/confirmed |
+| Stop Host | Verified after reversing roles: the remote host stopped, the guest returned to connection buttons and displayed HOST LEFT; see the screenshot and guest log below |
 | Initial device-login message | The guest capture retains the initial missing-device-credentials console message, although the game subsequently connected and played successfully |
 | Host screenshot | [Same-game host, score 1:5](Evidence/TwoPC/AllowRelays/allowrelays-host-score-1-5.png) |
 | Guest screenshot | [Same-game guest, score 1:5, RTT 7 ms](Evidence/TwoPC/AllowRelays/allowrelays-guest-score-1-5.png) |
@@ -97,7 +97,15 @@ Real ID display, exact clipboard Copy and ID cleanup after Stop were verified in
 
 ![Actual guest on the second PC, 1:5 and 7 ms](Evidence/TwoPC/AllowRelays/allowrelays-guest-score-1-5.png)
 
-The images are the original supplied captures. The guest's development-console message is retained; neither capture is edited to remove it. See the adjacent connection summary and observed-results JSON. HOST LEFT on the guest and the ForceRelays guest measurement remain pending.
+The images are the original supplied captures. The guest's development-console message is retained; neither capture is edited to remove it. See the adjacent connection summary and observed-results JSON. The follow-up ForceRelays measurement and real HOST LEFT capture are recorded below.
+
+### Actual host-leave follow-up
+
+Roles were reversed so the student's second PC hosted and this PC joined as the RIGHT guest. An active rally was captured, then the remote host stopped. The guest returned to the connection buttons, removed its local paddle and displayed **HOST LEFT**. The actual guest application log also records `[P2P] HOST LEFT`.
+
+![Actual guest after the remote host stopped](Evidence/TwoPC/ReversedRoles/guest-host-left.png)
+
+See [all test evidence](Evidence/TwoPC/README.md) and [machine-readable observations](Evidence/TwoPC/test-results.json).
 
 ## Step 6 - Direct or relayed
 
@@ -108,9 +116,15 @@ At the start of **both** HostP2P and JoinP2P, before starting a FishNet connecti
 | Setting | Actual host Console line | Actual guest RTT |
 | --- | --- | --- |
 | AllowRelays | `[P2P] 0002ec6291084a8a9121283708f10338: DirectConnection` | **7 ms**, observed in the guest screenshot |
-| ForceRelays | Host startup policy applied and host ready; remote connection not yet observed | Not measured |
+| ForceRelays | `[P2P] 0002ec6291084a8a9121283708f10338: RelayedConnection` | **67 ms**, observed in the guest screenshot with the original host/guest roles |
 
-**1. Which road was faster, and why?** The actual AllowRelays session used DirectConnection and the guest displayed 7 ms. A faster route cannot yet be established because the ForceRelays guest measurement is still missing; a direct route can avoid the relay detour, but the comparison must use actual observations.
+![Original-role relay host](Evidence/TwoPC/ForceRelays/host-relayed.png)
+
+![Original-role relay guest, 67 ms](Evidence/TwoPC/ForceRelays/guest-rtt-67ms.png)
+
+A repeat with roles reversed also showed RelayedConnection on the host and 100 ms on the guest. After returning to AllowRelays with those same reversed roles, the host showed DirectConnection and the guest HUD displayed 0 ms; that display is retained as observed and is not proof of exactly zero physical network latency. The original-role 7 ms / 67 ms pair is the primary comparison above.
+
+**1. Which road was faster, and why?** With the same original host/guest roles, DirectConnection displayed 7 ms and RelayedConnection displayed 67 ms, so the direct route had the lower observed RTT by 60 ms. Avoiding the relay detour is consistent with this result, but these HUD samples are not a controlled benchmark or a guarantee that direct is always faster.
 
 **2. What does direct reveal that a relay hides?** A direct peer can learn the other peer's public network IP address; forcing relay prevents exposing that address directly to the other player.
 
@@ -118,11 +132,11 @@ At the start of **both** HostP2P and JoinP2P, before starting a FishNet connecti
 
 ## Verification
 
-See [the verification report](VERIFICATION.md) for checks actually performed and the remaining external requirements. The Step 5 images and AllowRelays row are recorded observations. The remaining HOST LEFT and ForceRelays guest checks are explicitly pending.
+See [the verification report](VERIFICATION.md) for checks actually performed and the remaining external requirements. The Step 5 images, HOST LEFT screenshot and both Step 6 rows are actual recorded observations. Remaining limitations are listed in the verification report.
 
 ## AI help
 
-AI help: Codex inspected HW5 and upstream source code, wrote the ConnectionHud EOS integration, package/setup/validation helpers and English documentation, and ran the recorded local checks. On 2026-12-05 the student operated the second PC, while Codex monitored the host log, attempted host keyboard input and helped run the real remote connection test; the student supplied both same-score screenshots. Lecture Notes 5.1, 5.2 and 6 were not supplied, so the implementation is based on the assignment requirements and the pinned package APIs rather than verified copies of the lecture snippets. The student must study, type/review as required by the instructor, and be able to explain the submitted code.
+AI help: Codex inspected HW5 and upstream source code, wrote the ConnectionHud EOS integration, package/setup/validation helpers and English documentation, and ran the recorded local checks. On 2026-12-05 the student operated the second PC, while Codex monitored the host log, attempted host keyboard input and helped run the real remote connection test; the student supplied both same-score screenshots and the remote host/guest captures. Codex then joined as a guest, recorded real relay RTT and an active rally, and captured HOST LEFT after the student stopped the remote host. Lecture Notes 5.1, 5.2 and 6 were not supplied, so the implementation is based on the assignment requirements and the pinned package APIs rather than verified copies of the lecture snippets. The student must study, type/review as required by the instructor, and be able to explain the submitted code.
 
 ## References
 

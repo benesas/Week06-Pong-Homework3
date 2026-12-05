@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-05",
+  "pcAProductUserId": "00024d2f15484dd7aef6523d8a4bbbcd",
+  "pcBProductUserId": "0002ec6291084a8a9121283708f10338",
+  "originalRoles": {
+    "host": "PC A",
+    "guest": "PC B",
+    "sameGameScoreOnBothCaptures": "1:5",
+    "allowRelays": {
+      "actualHostRoute": "DirectConnection",
+      "guestDisplayedRttMs": 7,
+      "guestEvidence": "AllowRelays/allowrelays-guest-score-1-5.png"
+    },
+    "forceRelays": {
+      "actualHostRoute": "RelayedConnection",
+      "guestDisplayedRttMs": 67,
+      "guestEvidence": "ForceRelays/guest-rtt-67ms.png",
+      "hostEvidence": "ForceRelays/host-relayed.png",
+      "routeLog": "ForceRelays/connection-summary.txt"
+    }
+  },
+  "reversedRoles": {
+    "host": "PC B",
+    "guest": "PC A",
+    "forceRelays": {
+      "actualHostRoute": "RelayedConnection",
+      "guestDisplayedRttMs": 100,
+      "hostEvidence": "ReversedRoles/host-relayed.png",
+      "guestEvidence": "ReversedRoles/guest-relay-rtt-100ms.png"
+    },
+    "allowRelays": {
+      "actualHostRoute": "DirectConnection",
+      "guestDisplayedRttMs": 0,
+      "hostEvidence": "ReversedRoles/host-direct.png",
+      "guestEvidence": "ReversedRoles/guest-direct-displayed-0ms.png",
+      "limitation": "The displayed zero is retained as observed; exact zero physical latency is not established."
+    },
+    "activeRallyObserved": true,
+    "guestHostLeftObserved": true,
+    "guestHostLeftEvidence": "ReversedRoles/guest-host-left.png",
+    "guestHostLeftLog": "ReversedRoles/guest-disconnect-summary.txt"
+  },
+  "rttMethod": "HUD observations from actual remote sessions, not a controlled repeated latency benchmark.",
+  "hostHudLimitation": "Live host HUD displayed 33 ms, whereas the assignment example expects 0 ms; the original gameplay code is unchanged."
+}

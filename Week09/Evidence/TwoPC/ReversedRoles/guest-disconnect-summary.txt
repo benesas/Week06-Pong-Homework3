@@ -1,0 +1,2 @@
+[P2P] Relay policy before connection: ForceRelays
+[P2P] HOST LEFT
