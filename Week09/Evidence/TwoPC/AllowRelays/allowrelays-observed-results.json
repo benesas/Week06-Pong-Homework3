@@ -1,0 +1,18 @@
+{
+  "testDateLocal": "2026-12-05",
+  "setting": "AllowRelays",
+  "actualHostConnectionType": "DirectConnection",
+  "hostProductUserId": "00024d2f15484dd7aef6523d8a4bbbcd",
+  "remoteProductUserIdFromHostLog": "0002ec6291084a8a9121283708f10338",
+  "hostRole": "LEFT",
+  "guestRole": "RIGHT",
+  "scoreShownOnBothWindows": "1 : 5",
+  "hostDisplayedRttMs": 33,
+  "guestDisplayedRttMs": 7,
+  "guestRttEvidence": "allowrelays-guest-score-1-5.png",
+  "hostEvidence": "allowrelays-host-score-1-5.png",
+  "sameScoreAndCourtStateObservedOnBothWindows": true,
+  "hostLeftAfterStopObservedOnGuest": false,
+  "hostLeftStatus": "Pending actual disconnect test",
+  "forceRelaysRemoteTestStatus": "Pending"
+}

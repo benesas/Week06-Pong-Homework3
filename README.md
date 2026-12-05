@@ -12,6 +12,8 @@ The host-authoritative star is preserved. This branch changes the transport to F
 
 The EOS plugin is installed from the bundled UPM archive, and the compatible FishyEOS source is included. Select **Week09 > Prepare P2P project** after dependencies finish compiling. Enter your own product configuration locally using **EOS Plugin > EOS Configuration**. The local EOS credential folder is deliberately excluded from Git and public packages.
 
-The Epic product and Peer2Peer client were created. A real second-PC partner test and measured Direct/Relay comparison remain pending because a second computer is unavailable. No old Week06 screenshot or synthetic local check proves those requirements. Read the verification report before claiming completion.
+The Epic product and Peer2Peer client were created. A real two-PC session was recorded on 2026-12-05: both captures show score 1:5, host LEFT and guest RIGHT; AllowRelays used DirectConnection and the guest displayed 7 ms. Guest HOST LEFT confirmation and the ForceRelays remote measurement remain pending. The live host HUD displayed 33 ms, rather than the assignment expected 0; the verification report records this limitation.
 
 The previous Unity Relay assignment remains on **main**. Old Week06 documentation and evidence in this branch are historical.
+
+Public asset package: [Week09 Pong P2P](Deliverables/Week09_Pong_P2P.unitypackage). It contains the source and the updated evidence/documentation, with private EOS configuration excluded.

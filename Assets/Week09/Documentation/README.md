@@ -12,9 +12,9 @@ This continues the working Week06 Pong. The host stays authoritative and the top
 | Epic product, Peer2Peer client policy and client | Created: Pong-benesas, Pong-Peer2Peer, PongP2P; local configuration/authentication tracked in verification report |
 | EOS Plugin and FishyEOS packages | EOS 6.3.1 bundled UPM archive and compatible FishyEOS 0.0.6 source; see provenance and compatibility notes |
 | FishyEOS active, Socket Name FishyEOS, Auto Authenticate on | Configured by Week09 > Prepare P2P project |
-| Host P2P, 32-character ID, Copy, Stop Host | Verified in two real EOS host sessions; remote Join still needs a second PC |
-| Connection monitoring and Force relay | Implemented; live route and RTT measurements pending |
-| Real second-PC partner match, two screenshots, HOST LEFT | Pending; a second PC is not available |
+| Host P2P, 32-character ID, Copy, Stop Host | Verified locally; real remote Join also verified on a second PC on 2026-12-05 |
+| Connection monitoring and Force relay | AllowRelays: actual DirectConnection, guest RTT 7 ms; ForceRelays remote measurement pending |
+| Real second-PC partner match, two screenshots, HOST LEFT | Two-PC match and both 1:5 screenshots recorded; guest HOST LEFT confirmation pending |
 | Written answers and AI disclosure | Included below |
 
 This is a prepared implementation, not a claim that all practical grading requirements have passed. No EOS Product User ID, DirectConnection/RelayedConnection result, partner match or RTT measurement has been fabricated. The sheet assigns no Step 5 points for a same-PC test. The date of the 12:00 deadline was not supplied, so timely submission is unverified.
@@ -67,31 +67,37 @@ The exact EOS source is supplied as `Assets/Week09/Packages/EOSPlugin-6.3.1.tgz`
 
 `HostP2P` and `JoinP2P` use the active FishyEOS transport. `_myId` is assigned only in `OnServerState` after Started. `CopyMyId` writes exactly that value to `GUIUtility.systemCopyBuffer`. Stop clears `_myId`. Guest input is trimmed and must contain 32 hexadecimal characters; IP addresses and six-letter join codes are rejected.
 
-Real ID display, exact clipboard Copy and ID cleanup after Stop were verified in two actual EOS host sessions. See VERIFICATION.md and the actual host captures. Remote Join still requires a second PC.
+Real ID display, exact clipboard Copy and ID cleanup after Stop were verified in two actual EOS host sessions. See VERIFICATION.md and the actual host captures. Remote Join was verified on a second PC on 2026-12-05; see the Step 5 captures below.
 
 ## Step 5 - Partner test and star answers
 
-**1. What did the guest type instead of an IP?** The intended guest input is the host's 32-character EOS Product User ID; the real partner test is pending.
+**1. What did the guest type instead of an IP?** The guest pasted the host's 32-character EOS Product User ID, 00024d2f15484dd7aef6523d8a4bbbcd, and joined from the second PC.
 
 **2. Why does the guest game ending when the host stops prove a star?** Every guest depends on its connection to the central authoritative host, so the session ends when that host leaves rather than continuing through guest-to-guest links.
 
 **3. A third player joins as a spectator: how many links?** With three total participants (host, guest and the new spectator), the star has **2** connections and a full mesh has **3**; generally a star has `n - 1` and a mesh has `n(n - 1)/2` connections. If “third player” instead means a third guest in addition to the host, four participants give 3 star links and 6 mesh links.
 
-### Actual connection record
+### Actual connection record - 2026-12-05
 
 | Field | Actual result |
 | --- | --- |
-| Partner name | Pending |
-| Host and guest computers | Pending - a second PC is unavailable |
-| Matching private EOS configuration | Pending |
-| Host LEFT / guest RIGHT and guest RTT above zero | Not tested |
-| Shared ball and score; final score at 3 points | Not tested |
-| Stop Host during rally; guest HOST LEFT | Not tested |
-| First connection attempt / fix applied | Not tested |
-| Host screenshot from that game | Pending |
-| Guest screenshot from that same game | Pending |
+| Host and guest computers | Two Windows PCs; the student operated the second PC |
+| Matching private EOS configuration | Same privately shared Windows build/configuration; actual EOS connection succeeded |
+| Host / guest roles | Host LEFT; guest RIGHT |
+| Shared ball and score | Both submitted captures show the same court state and LEFT 1 : 5 RIGHT; the match passed 3 points |
+| AllowRelays route | DirectConnection, confirmed by the host's actual peer notification |
+| Guest RTT | 7 ms in the guest capture |
+| Host HUD RTT | 33 ms in the live host capture; this differs from the assignment's expected local host RTT 0 and is not substituted for guest RTT |
+| Stop Host | Host returned to connection buttons; the guest's HOST LEFT display has not yet been supplied/confirmed |
+| Initial device-login message | The guest capture retains the initial missing-device-credentials console message, although the game subsequently connected and played successfully |
+| Host screenshot | [Same-game host, score 1:5](Evidence/TwoPC/AllowRelays/allowrelays-host-score-1-5.png) |
+| Guest screenshot | [Same-game guest, score 1:5, RTT 7 ms](Evidence/TwoPC/AllowRelays/allowrelays-guest-score-1-5.png) |
 
-Replace this table with real observations. Add real image links only after capturing the two PCs in the same session. Historical Week06 captures are not substitutes.
+![Actual host on the first PC, 1:5](Evidence/TwoPC/AllowRelays/allowrelays-host-score-1-5.png)
+
+![Actual guest on the second PC, 1:5 and 7 ms](Evidence/TwoPC/AllowRelays/allowrelays-guest-score-1-5.png)
+
+The images are the original supplied captures. The guest's development-console message is retained; neither capture is edited to remove it. See the adjacent connection summary and observed-results JSON. HOST LEFT on the guest and the ForceRelays guest measurement remain pending.
 
 ## Step 6 - Direct or relayed
 
@@ -101,10 +107,10 @@ At the start of **both** HostP2P and JoinP2P, before starting a FishNet connecti
 
 | Setting | Actual host Console line | Actual guest RTT |
 | --- | --- | --- |
-| AllowRelays | Pending second-PC EOS test | Not measured |
-| ForceRelays | Pending second-PC EOS test | Not measured |
+| AllowRelays | `[P2P] 0002ec6291084a8a9121283708f10338: DirectConnection` | **7 ms**, observed in the guest screenshot |
+| ForceRelays | Host startup policy applied and host ready; remote connection not yet observed | Not measured |
 
-**1. Which road was faster, and why?** No measured comparison is available yet; a direct route usually avoids the relay detour, but record the actual results, because both attempts can legitimately be relayed and network conditions can change.
+**1. Which road was faster, and why?** The actual AllowRelays session used DirectConnection and the guest displayed 7 ms. A faster route cannot yet be established because the ForceRelays guest measurement is still missing; a direct route can avoid the relay detour, but the comparison must use actual observations.
 
 **2. What does direct reveal that a relay hides?** A direct peer can learn the other peer's public network IP address; forcing relay prevents exposing that address directly to the other player.
 
@@ -112,11 +118,11 @@ At the start of **both** HostP2P and JoinP2P, before starting a FishNet connecti
 
 ## Verification
 
-See [the verification report](VERIFICATION.md) for checks actually performed and the remaining external requirements. Expected outcomes above are instructions, not recorded results.
+See [the verification report](VERIFICATION.md) for checks actually performed and the remaining external requirements. The Step 5 images and AllowRelays row are recorded observations. The remaining HOST LEFT and ForceRelays guest checks are explicitly pending.
 
 ## AI help
 
-AI help: Codex inspected HW5 and upstream source code, wrote the ConnectionHud EOS integration, package/setup/validation helpers and English documentation, and ran the recorded local checks. No real partner test was performed by the tool. Lecture Notes 5.1, 5.2 and 6 were not supplied, so the implementation is based on the assignment requirements and the pinned package APIs rather than verified copies of the lecture snippets. The student must study, type/review as required by the instructor, and be able to explain the submitted code.
+AI help: Codex inspected HW5 and upstream source code, wrote the ConnectionHud EOS integration, package/setup/validation helpers and English documentation, and ran the recorded local checks. On 2026-12-05 the student operated the second PC, while Codex monitored the host log, attempted host keyboard input and helped run the real remote connection test; the student supplied both same-score screenshots. Lecture Notes 5.1, 5.2 and 6 were not supplied, so the implementation is based on the assignment requirements and the pinned package APIs rather than verified copies of the lecture snippets. The student must study, type/review as required by the instructor, and be able to explain the submitted code.
 
 ## References
 
